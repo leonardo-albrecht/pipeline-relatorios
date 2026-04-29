@@ -1,0 +1,6 @@
+.env
+__pycache__/
+*.pyc
+relatorios/
+data/
+teste_*.py
