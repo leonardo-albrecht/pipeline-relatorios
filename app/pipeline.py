@@ -5,6 +5,7 @@ COLUNAS_TEXTO = ["produto", "categoria", "vendedor", "regiao"]
 COLUNAS_NUMERICAS = ["quantidade", "preco_unitario"]
 COLUNAS_OBRIGATORIAS = ["data", *COLUNAS_TEXTO, *COLUNAS_NUMERICAS]
 MAX_LINHAS_NO_ERRO = 10
+MAX_ITENS_PARTICIPACAO = 5
 
 NUMERO_COM_PONTO = r"[0-9]+(?:\.[0-9]+)?"
 NUMERO_COM_VIRGULA = r"(?:[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+)(?:,[0-9]+)?"
@@ -104,8 +105,31 @@ def _rejeitar_linhas_invalidas(invalidos: pd.DataFrame) -> None:
         f"Valores ausentes, inválidos, negativos ou ambíguos: {'; '.join(detalhes)}{sufixo}"
     )
 
+def _calcular_variacao_mensal(total_por_mes: pd.Series) -> dict[str, float]:
+    """Variação percentual sobre o mês anterior; omite meses sem base de comparação."""
+    variacao = {}
+    for mes, total in total_por_mes.items():
+        # Mês ausente pode ser falta de dados, por isso não é tratado como venda zero
+        anterior = total_por_mes.get(mes - 1, 0)
+        if anterior > 0:
+            variacao[str(mes)] = round(float((total / anterior - 1) * 100), 1)
+    return variacao
+
+def _calcular_participacao(df: pd.DataFrame, coluna: str) -> dict[str, float]:
+    """Participação percentual dos maiores itens no total de vendas."""
+    total = df['total'].sum()
+    if total == 0:
+        return {}
+    maiores = df.groupby(coluna)['total'].sum().nlargest(MAX_ITENS_PARTICIPACAO)
+    return {item: round(float(valor / total * 100), 1) for item, valor in maiores.items()}
+
 def resumir_dados(df: pd.DataFrame) -> dict:
+    total_por_mes = df.groupby(df['data'].dt.to_period('M'))['total'].sum()
     return {
+        "periodo": {
+            "inicio": df['data'].min().date().isoformat(),
+            "fim": df['data'].max().date().isoformat()
+        },
         "total_vendas": float(df['total'].sum()),
         "ticket_medio": float(df['total'].mean()),
         "produto_mais_vendido": df.groupby('produto')['quantidade'].sum().idxmax(),
@@ -114,6 +138,10 @@ def resumir_dados(df: pd.DataFrame) -> dict:
         "total_por_categoria": df.groupby('categoria')['total'].sum().to_dict(),
         "total_por_mes": {
             str(k): float(v) 
-            for k, v in df.groupby(df['data'].dt.to_period('M'))['total'].sum().items()
+            for k, v in total_por_mes.items()
+        },
+        "variacao_mensal": _calcular_variacao_mensal(total_por_mes),
+        "participacao_percentual": {
+            coluna: _calcular_participacao(df, coluna) for coluna in COLUNAS_TEXTO
         }
     }

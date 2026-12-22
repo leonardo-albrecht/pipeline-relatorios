@@ -45,6 +45,14 @@ Acesse: http://localhost:8000/docs
 | GET | /health | Status da API |
 | POST | /analisar | Upload CSV e gera relatório |
 
+### Resumo calculado
+
+Além dos totais e destaques, o `resumo` da resposta traz:
+
+- `periodo`: primeira e última data de venda do arquivo
+- `variacao_mensal`: variação percentual sobre o mês anterior, omitida quando ele não tem vendas
+- `participacao_percentual`: participação dos 5 maiores produtos, categorias, vendedores e regiões
+
 ### Erros de `/analisar`
 
 | Status | Motivo |

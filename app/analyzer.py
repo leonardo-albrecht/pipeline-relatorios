@@ -27,6 +27,7 @@ def analisar_dados(resumo: dict) -> str:
 Com base nos dados de vendas abaixo, gere uma análise executiva profissional.
 
 DADOS:
+- Período coberto: {resumo['periodo']['inicio']} a {resumo['periodo']['fim']}
 - Total de vendas: R$ {resumo['total_vendas']:,.2f}
 - Ticket médio por transação: R$ {resumo['ticket_medio']:,.2f}
 - Produto mais vendido: {resumo['produto_mais_vendido']}
@@ -34,6 +35,12 @@ DADOS:
 - Região líder: {resumo['regiao_lider']}
 - Vendas por categoria: {resumo['total_por_categoria']}
 - Vendas por mês: {resumo['total_por_mes']}
+- Variação sobre o mês anterior (%): {resumo['variacao_mensal']}
+- Participação no total de vendas, até 5 maiores de cada (%): {resumo['participacao_percentual']}
+
+O primeiro e o último mês podem estar incompletos: confira o período coberto e não trate
+um mês parcial como queda ou crescimento. Mês sem variação não tem base de comparação.
+Use os percentuais informados, sem calcular outros.
 
 Sua análise deve conter:
 1. Resumo executivo (2-3 linhas)

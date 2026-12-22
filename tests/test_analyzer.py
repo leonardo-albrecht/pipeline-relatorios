@@ -9,13 +9,16 @@ from app import analyzer
 from app.analyzer import AnaliseIndisponivelError, analisar_dados
 
 RESUMO = {
+    "periodo": {"inicio": "2024-01-10", "fim": "2024-02-11"},
     "total_vendas": 51.0,
     "ticket_medio": 25.5,
     "produto_mais_vendido": "Mouse",
     "vendedor_destaque": "Bia",
     "regiao_lider": "Norte",
     "total_por_categoria": {"Periféricos": 51.0},
-    "total_por_mes": {"2024-01": 51.0},
+    "total_por_mes": {"2024-01": 21.0, "2024-02": 30.0},
+    "variacao_mensal": {"2024-02": 42.9},
+    "participacao_percentual": {"produto": {"Teclado": 58.8, "Mouse": 41.2}},
 }
 
 
@@ -48,7 +51,10 @@ def test_envia_resumo_ao_modelo_configurado(monkeypatch: pytest.MonkeyPatch):
 
     assert analisar_dados(RESUMO) == "Análise"
     assert requisicoes[0]["model"] == "modelo-configurado"
-    assert "Mouse" in requisicoes[0]["messages"][0]["content"]
+    prompt = requisicoes[0]["messages"][0]["content"]
+    assert "2024-01-10 a 2024-02-11" in prompt
+    assert "{'2024-02': 42.9}" in prompt
+    assert "{'Teclado': 58.8, 'Mouse': 41.2}" in prompt
 
 
 def test_informa_status_quando_a_groq_recusa(monkeypatch: pytest.MonkeyPatch):

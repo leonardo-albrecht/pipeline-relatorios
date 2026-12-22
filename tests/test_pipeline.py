@@ -17,6 +17,7 @@ def test_calcula_resumo():
     )
 
     assert resumir_dados(carregar_dados(csv.encode())) == {
+        "periodo": {"inicio": "2024-01-10", "fim": "2024-02-11"},
         "total_vendas": 51.0,
         "ticket_medio": 25.5,
         "produto_mais_vendido": "Mouse",
@@ -24,7 +25,46 @@ def test_calcula_resumo():
         "regiao_lider": "Norte",
         "total_por_categoria": {"Periféricos": 51.0},
         "total_por_mes": {"2024-01": 21.0, "2024-02": 30.0},
+        "variacao_mensal": {"2024-02": 42.9},
+        "participacao_percentual": {
+            "produto": {"Teclado": 58.8, "Mouse": 41.2},
+            "categoria": {"Periféricos": 100.0},
+            "vendedor": {"Bia": 58.8, "Ana": 41.2},
+            "regiao": {"Norte": 58.8, "Sul": 41.2},
+        },
     }
+
+
+def test_variacao_mensal_exige_mes_anterior_com_vendas():
+    csv = montar_csv(
+        "2023-12-10,A,X,Ana,Sul,1,100",
+        "2024-01-10,A,X,Ana,Sul,1,50",
+        # Fevereiro ausente e abril zerado não servem de base
+        "2024-03-10,A,X,Ana,Sul,1,80",
+        "2024-04-10,A,X,Ana,Sul,1,0",
+        "2024-05-10,A,X,Ana,Sul,1,30",
+    )
+
+    resumo = resumir_dados(carregar_dados(csv.encode()))
+
+    assert resumo["variacao_mensal"] == {"2024-01": -50.0, "2024-04": -100.0}
+
+
+def test_participacao_considera_os_cinco_maiores_sobre_o_total():
+    precos = {"A": 5, "B": 10, "C": 15, "D": 20, "E": 22, "F": 28}
+    csv = montar_csv(*[f"2024-01-10,{produto},X,Ana,Sul,1,{preco}" for produto, preco in precos.items()])
+
+    participacao = resumir_dados(carregar_dados(csv.encode()))["participacao_percentual"]
+
+    assert participacao["produto"] == {"F": 28.0, "E": 22.0, "D": 20.0, "C": 15.0, "B": 10.0}
+
+
+def test_participacao_vazia_quando_o_total_e_zero():
+    csv = montar_csv("2024-01-10,A,X,Ana,Sul,1,0")
+
+    participacao = resumir_dados(carregar_dados(csv.encode()))["participacao_percentual"]
+
+    assert participacao == {"produto": {}, "categoria": {}, "vendedor": {}, "regiao": {}}
 
 
 @pytest.mark.parametrize("codificacao", ["utf-8", "utf-8-sig", "cp1252"])
