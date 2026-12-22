@@ -53,6 +53,7 @@ def test_envia_resumo_ao_modelo_configurado(monkeypatch: pytest.MonkeyPatch):
     assert requisicoes[0]["model"] == "modelo-configurado"
     prompt = requisicoes[0]["messages"][0]["content"]
     assert "2024-01-10 a 2024-02-11" in prompt
+    assert "Produto mais vendido (em unidades): Mouse" in prompt
     assert "{'2024-02': 42.9}" in prompt
     assert "{'Teclado': 58.8, 'Mouse': 41.2}" in prompt
 

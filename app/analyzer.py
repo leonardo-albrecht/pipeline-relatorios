@@ -30,7 +30,7 @@ DADOS:
 - Período coberto: {resumo['periodo']['inicio']} a {resumo['periodo']['fim']}
 - Total de vendas: R$ {resumo['total_vendas']:,.2f}
 - Ticket médio por transação: R$ {resumo['ticket_medio']:,.2f}
-- Produto mais vendido: {resumo['produto_mais_vendido']}
+- Produto mais vendido (em unidades): {resumo['produto_mais_vendido']}
 - Vendedor destaque: {resumo['vendedor_destaque']}
 - Região líder: {resumo['regiao_lider']}
 - Vendas por categoria: {resumo['total_por_categoria']}
