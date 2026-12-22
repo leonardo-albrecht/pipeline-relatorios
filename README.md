@@ -24,7 +24,7 @@ de pré-processar ou converter antes de enviar.
 
 ## Stack
 - FastAPI
-- Groq (LLaMA 3.3 70B)
+- Groq (GPT-OSS 120B, configurável via `GROQ_MODEL`)
 - Pandas
 - Python
 
@@ -32,6 +32,7 @@ de pré-processar ou converter antes de enviar.
 
 ```bash
 pip install -r requirements.txt
+cp .env.example .env  # preencha a GROQ_API_KEY
 uvicorn app.main:app --reload
 ```
 

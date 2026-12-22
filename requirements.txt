@@ -1,6 +1,7 @@
-fastapi
-uvicorn
-groq
-python-dotenv
-pandas
-pydantic
+fastapi==0.168.4
+groq==1.7.0
+pandas==3.1.2
+pydantic==2.14.4
+python-dotenv==1.2.4
+python-multipart==0.0.37
+uvicorn==0.58.0

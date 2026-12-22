@@ -1,3 +1,4 @@
+from functools import lru_cache
 from groq import Groq
 from dotenv import load_dotenv
 import logging
@@ -8,7 +9,12 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
 
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+MODELO_PADRAO = "openai/gpt-oss-120b"
+
+# Criado no primeiro uso para que a API suba mesmo sem GROQ_API_KEY
+@lru_cache
+def obter_cliente() -> Groq:
+    return Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 def analisar_dados(resumo: dict) -> str:
     prompt = f"""Você é um analista de dados sênior.
@@ -31,8 +37,8 @@ Sua análise deve conter:
 
 Seja direto e profissional. Sem introduções genéricas."""
 
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+    response = obter_cliente().chat.completions.create(
+        model=os.getenv("GROQ_MODEL", MODELO_PADRAO),
         messages=[{"role": "user", "content": prompt}],
         temperature=0.3
     )
