@@ -1,9 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
-from app.pipeline import carregar_dados, resumir_dados
+from app.pipeline import DadosInvalidosError, carregar_dados, resumir_dados
 from app.analyzer import analisar_dados
 from app.reporter import salvar_relatorio
-import pandas as pd
-import io
 
 app = FastAPI(
     title="Pipeline de Relatórios com IA",
@@ -22,10 +20,7 @@ async def analisar(file: UploadFile = File(...)):
     
     try:
         conteudo = await file.read()
-        df = pd.read_csv(io.StringIO(conteudo.decode("utf-8")))
-        df['data'] = pd.to_datetime(df['data'])
-        df['total'] = df['quantidade'] * df['preco_unitario']
-        
+        df = carregar_dados(conteudo)
         resumo = resumir_dados(df)
         analise = analisar_dados(resumo)
         arquivo = salvar_relatorio(analise)
@@ -36,5 +31,7 @@ async def analisar(file: UploadFile = File(...)):
             "resumo": resumo,
             "analise": analise
         }
+    except DadosInvalidosError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -45,6 +45,23 @@ Acesse: http://localhost:8000/docs
 | GET | /health | Status da API |
 | POST | /analisar | Upload CSV e gera relatório |
 
+## Formato do CSV
+
+Colunas obrigatórias: `data`, `produto`, `categoria`, `vendedor`, `regiao`, `quantidade` e `preco_unitario`.
+
+- Separador: vírgula ou ponto e vírgula
+- Datas: `DD/MM/AAAA` ou `AAAA-MM-DD`
+- Números: `1234.50` ou `1.234,50`, sem valores negativos
+
+Se houver linhas inválidas, o arquivo é rejeitado e a resposta indica quais são.
+
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## Próximos passos
 - [ ] Suporte a múltiplos formatos (Excel, JSON)
 - [ ] Relatório em PDF formatado
