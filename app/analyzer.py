@@ -1,5 +1,5 @@
 from functools import lru_cache
-from groq import Groq
+from groq import APIStatusError, Groq, GroqError
 from dotenv import load_dotenv
 import logging
 import os
@@ -11,10 +11,16 @@ log = logging.getLogger(__name__)
 
 MODELO_PADRAO = "openai/gpt-oss-120b"
 
+class AnaliseIndisponivelError(RuntimeError):
+    """A IA não conseguiu gerar a análise."""
+
 # Criado no primeiro uso para que a API suba mesmo sem GROQ_API_KEY
 @lru_cache
 def obter_cliente() -> Groq:
-    return Groq(api_key=os.getenv("GROQ_API_KEY"))
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise AnaliseIndisponivelError("GROQ_API_KEY não configurada")
+    return Groq(api_key=api_key)
 
 def analisar_dados(resumo: dict) -> str:
     prompt = f"""Você é um analista de dados sênior.
@@ -37,11 +43,22 @@ Sua análise deve conter:
 
 Seja direto e profissional. Sem introduções genéricas."""
 
-    response = obter_cliente().chat.completions.create(
-        model=os.getenv("GROQ_MODEL", MODELO_PADRAO),
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.3
-    )
+    cliente = obter_cliente()
+    try:
+        response = cliente.chat.completions.create(
+            model=os.getenv("GROQ_MODEL", MODELO_PADRAO),
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.3
+        )
+    except APIStatusError as erro:
+        raise AnaliseIndisponivelError(f"A Groq recusou a análise (status {erro.status_code})") from erro
+    except GroqError as erro:
+        raise AnaliseIndisponivelError("Não foi possível se comunicar com a Groq") from erro
 
-    log.info(f"Tokens usados na análise: {response.usage.total_tokens}")
-    return response.choices[0].message.content
+    if response.usage:
+        log.info(f"Tokens usados na análise: {response.usage.total_tokens}")
+
+    analise = response.choices[0].message.content
+    if not analise:
+        raise AnaliseIndisponivelError("A Groq retornou uma análise vazia")
+    return analise

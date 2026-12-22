@@ -45,6 +45,15 @@ Acesse: http://localhost:8000/docs
 | GET | /health | Status da API |
 | POST | /analisar | Upload CSV e gera relatório |
 
+### Erros de `/analisar`
+
+| Status | Motivo |
+|--------|--------|
+| 400 | Arquivo não é CSV ou contém dados inválidos |
+| 413 | Arquivo maior que 10 MB |
+| 502 | Falha na análise pela Groq (chave, limite de uso ou indisponibilidade) |
+| 500 | Erro interno, detalhado no log |
+
 ## Formato do CSV
 
 Colunas obrigatórias: `data`, `produto`, `categoria`, `vendedor`, `regiao`, `quantidade` e `preco_unitario`.
