@@ -1,3 +1,4 @@
+import io
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -5,6 +6,7 @@ from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
 from app import main
 from app.analyzer import AnaliseIndisponivelError
@@ -48,8 +50,28 @@ def test_aceita_extensao_maiuscula(cliente: TestClient):
     assert resposta.status_code == 200
 
 
-def test_rejeita_outra_extensao(cliente: TestClient):
+def test_analisa_planilha_excel(cliente: TestClient):
+    planilha = Workbook()
+    planilha.active.append(CABECALHO.strip().split(","))
+    planilha.active.append(["05/03/2024", "A", "X", "Ana", "Sul", 2, 10.5])
+    arquivo = io.BytesIO()
+    planilha.save(arquivo)
+
+    resposta = cliente.post("/analisar", files={"file": ("Vendas.XLSX", arquivo.getvalue())})
+
+    assert resposta.status_code == 200
+    assert resposta.json()["resumo"]["total_por_mes"] == {"2024-03": 21.0}
+
+
+def test_planilha_corrompida_retorna_400(cliente: TestClient):
     resposta = cliente.post("/analisar", files={"file": ("vendas.xlsx", CSV_VALIDO)})
+
+    assert resposta.status_code == 400
+    assert "planilha" in resposta.json()["detail"]
+
+
+def test_rejeita_outra_extensao(cliente: TestClient):
+    resposta = cliente.post("/analisar", files={"file": ("vendas.xls", CSV_VALIDO)})
 
     assert resposta.status_code == 400
 

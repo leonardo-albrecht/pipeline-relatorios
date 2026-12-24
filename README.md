@@ -1,10 +1,10 @@
 # Pipeline de Relatórios com IA
 
-Pipeline que ingere dados CSV brutos e gera relatórios executivos automaticamente usando LLM.
+Pipeline que ingere dados brutos em CSV ou Excel e gera relatórios executivos automaticamente usando LLM.
 
 ## O problema que resolve
 Analistas perdem horas gerando relatórios manualmente.
-Este pipeline processa qualquer CSV de vendas e entrega
+Este pipeline processa planilhas de vendas em CSV ou Excel e entrega
 uma análise executiva profissional em segundos.
 
 ## Decisões de engenharia
@@ -43,7 +43,7 @@ Acesse: http://localhost:8000/docs
 | Método | Rota | Descrição |
 |--------|------|-----------|
 | GET | /health | Status da API |
-| POST | /analisar | Upload CSV e gera relatório |
+| POST | /analisar | Upload CSV ou Excel e gera relatório |
 
 ### Resumo calculado
 
@@ -57,18 +57,24 @@ Além dos totais e destaques, o `resumo` da resposta traz:
 
 | Status | Motivo |
 |--------|--------|
-| 400 | Arquivo não é CSV ou contém dados inválidos |
+| 400 | Arquivo não é CSV nem `.xlsx`, ou contém dados inválidos |
 | 413 | Arquivo maior que 10 MB |
 | 502 | Falha na análise pela Groq (chave, limite de uso ou indisponibilidade) |
 | 500 | Erro interno, detalhado no log |
 
-## Formato do CSV
+## Formato dos arquivos
 
 Colunas obrigatórias: `data`, `produto`, `categoria`, `vendedor`, `regiao`, `quantidade` e `preco_unitario`.
 
-- Separador: vírgula ou ponto e vírgula
+- Separador do CSV: vírgula ou ponto e vírgula
 - Datas: `DD/MM/AAAA` ou `AAAA-MM-DD`
 - Números: `1234.50` ou `1.234,50`, sem valores negativos
+
+No Excel (`.xlsx`):
+
+- Só a **primeira aba** é lida, com o cabeçalho na linha 1
+- Células de data e número são usadas como estão; o horário das datas é ignorado
+- Fórmulas precisam ter o resultado salvo: se faltar, abra e salve o arquivo no Excel
 
 Se houver linhas inválidas, o arquivo é rejeitado e a resposta indica quais são.
 
@@ -80,7 +86,7 @@ python -m pytest
 ```
 
 ## Próximos passos
-- [ ] Suporte a múltiplos formatos (Excel, JSON)
+- [ ] Suporte a JSON
 - [ ] Relatório em PDF formatado
 - [ ] Agendamento automático (cron)
 - [ ] Dashboard com histórico de relatórios
