@@ -24,7 +24,7 @@ de pré-processar ou converter antes de enviar.
 
 ## Stack
 - FastAPI
-- Groq (LLaMA 3.3 70B)
+- Groq (GPT-OSS 120B, configurável via `GROQ_MODEL`)
 - Pandas
 - Python
 
@@ -32,6 +32,7 @@ de pré-processar ou converter antes de enviar.
 
 ```bash
 pip install -r requirements.txt
+cp .env.example .env  # preencha a GROQ_API_KEY
 uvicorn app.main:app --reload
 ```
 
@@ -43,6 +44,40 @@ Acesse: http://localhost:8000/docs
 |--------|------|-----------|
 | GET | /health | Status da API |
 | POST | /analisar | Upload CSV e gera relatório |
+
+### Resumo calculado
+
+Além dos totais e destaques, o `resumo` da resposta traz:
+
+- `periodo`: primeira e última data de venda do arquivo
+- `variacao_mensal`: variação percentual sobre o mês anterior, omitida quando ele não tem vendas
+- `participacao_percentual`: participação dos 5 maiores produtos, categorias, vendedores e regiões
+
+### Erros de `/analisar`
+
+| Status | Motivo |
+|--------|--------|
+| 400 | Arquivo não é CSV ou contém dados inválidos |
+| 413 | Arquivo maior que 10 MB |
+| 502 | Falha na análise pela Groq (chave, limite de uso ou indisponibilidade) |
+| 500 | Erro interno, detalhado no log |
+
+## Formato do CSV
+
+Colunas obrigatórias: `data`, `produto`, `categoria`, `vendedor`, `regiao`, `quantidade` e `preco_unitario`.
+
+- Separador: vírgula ou ponto e vírgula
+- Datas: `DD/MM/AAAA` ou `AAAA-MM-DD`
+- Números: `1234.50` ou `1.234,50`, sem valores negativos
+
+Se houver linhas inválidas, o arquivo é rejeitado e a resposta indica quais são.
+
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
 
 ## Próximos passos
 - [ ] Suporte a múltiplos formatos (Excel, JSON)
