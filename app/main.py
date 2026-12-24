@@ -2,16 +2,18 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from app.pipeline import DadosInvalidosError, carregar_dados, resumir_dados
 from app.analyzer import AnaliseIndisponivelError, analisar_dados
 from app.reporter import salvar_relatorio
+from pathlib import Path
 import logging
 
 log = logging.getLogger(__name__)
 
+EXTENSOES_ACEITAS = (".csv", ".xlsx")
 TAMANHO_MAXIMO_MB = 10
 TAMANHO_MAXIMO_BYTES = TAMANHO_MAXIMO_MB * 1024 * 1024
 
 app = FastAPI(
     title="Pipeline de Relatórios com IA",
-    description="Ingere dados CSV e gera relatórios executivos automaticamente",
+    description="Ingere dados CSV ou Excel e gera relatórios executivos automaticamente",
     version="1.0.0"
 )
 
@@ -22,15 +24,16 @@ def health():
 # Síncrono para rodar em outra thread e não bloquear as demais requisições durante a análise
 @app.post("/analisar")
 def analisar(file: UploadFile = File(...)):
-    if not (file.filename or "").lower().endswith(".csv"):
-        raise HTTPException(status_code=400, detail="Apenas arquivos CSV são aceitos")
+    extensao = Path(file.filename or "").suffix.lower()
+    if extensao not in EXTENSOES_ACEITAS:
+        raise HTTPException(status_code=400, detail="Apenas arquivos CSV e Excel (.xlsx) são aceitos")
     
     conteudo = file.file.read(TAMANHO_MAXIMO_BYTES + 1)
     if len(conteudo) > TAMANHO_MAXIMO_BYTES:
         raise HTTPException(status_code=413, detail=f"O arquivo excede o limite de {TAMANHO_MAXIMO_MB} MB")
 
     try:
-        df = carregar_dados(conteudo)
+        df = carregar_dados(conteudo, extensao)
         resumo = resumir_dados(df)
         analise = analisar_dados(resumo)
         arquivo = salvar_relatorio(analise)

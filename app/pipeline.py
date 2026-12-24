@@ -1,3 +1,4 @@
+from datetime import date
 import io
 import pandas as pd
 
@@ -13,23 +14,33 @@ MILHAR_COM_PONTO = r"[1-9][0-9]{0,2}(?:\.[0-9]{3})+"
 MILHAR_COM_VIRGULA = r"[1-9][0-9]{0,2}(?:,[0-9]{3})+"
 
 class DadosInvalidosError(ValueError):
-    """CSV enviado pelo usuário não pode ser analisado."""
+    """Arquivo enviado pelo usuário não pode ser analisado."""
 
-def carregar_dados(conteudo: bytes) -> pd.DataFrame:
-    texto = _decodificar(conteudo)
-    separador = ";" if ";" in texto.partition("\n")[0] else ","
-    df = _ler_csv(texto, separador)
-
-    textos = df[COLUNAS_TEXTO]
-    df['data'] = _converter_datas(df['data'])
-    for coluna in COLUNAS_NUMERICAS:
-        df[coluna] = _converter_numeros(df[coluna], separador)
+def carregar_dados(conteudo: bytes, extensao: str = ".csv") -> pd.DataFrame:
+    df = _carregar_excel(conteudo) if extensao == ".xlsx" else _carregar_csv(conteudo)
 
     invalidos = df[COLUNAS_OBRIGATORIAS].isna()
-    invalidos[COLUNAS_TEXTO] = textos.apply(lambda coluna: coluna.str.strip() == "")
+    invalidos[COLUNAS_TEXTO] = df[COLUNAS_TEXTO].apply(lambda coluna: coluna.str.strip() == "")
     _rejeitar_linhas_invalidas(invalidos)
 
     df['total'] = df['quantidade'] * df['preco_unitario']
+    return df
+
+def _carregar_csv(conteudo: bytes) -> pd.DataFrame:
+    texto = _decodificar(conteudo)
+    separador = ";" if ";" in texto.partition("\n")[0] else ","
+    df = _ler_csv(texto, separador)
+    df['data'] = _converter_datas(df['data'])
+    for coluna in COLUNAS_NUMERICAS:
+        df[coluna] = _converter_numeros(df[coluna], separador)
+    return df
+
+def _carregar_excel(conteudo: bytes) -> pd.DataFrame:
+    df = _ler_excel(conteudo)
+    df['data'] = _converter_datas_excel(df['data'])
+    for coluna in COLUNAS_NUMERICAS:
+        df[coluna] = _converter_numeros_excel(df[coluna])
+    df[COLUNAS_TEXTO] = df[COLUNAS_TEXTO].astype(str)
     return df
 
 def _decodificar(conteudo: bytes) -> str:
@@ -53,14 +64,32 @@ def _ler_csv(texto: str, separador: str) -> pd.DataFrame:
     except pd.errors.ParserError as erro:
         raise DadosInvalidosError(f"Não foi possível ler o CSV: {erro}") from erro
 
+    # O pandas usa a primeira coluna como índice quando as linhas têm mais valores que o cabeçalho
+    if not isinstance(df.index, pd.RangeIndex):
+        _exigir_colunas(df)
+        raise DadosInvalidosError("As linhas têm mais valores do que o cabeçalho")
+    return _remover_linhas_vazias(df)
+
+def _ler_excel(conteudo: bytes) -> pd.DataFrame:
+    try:
+        # dtype=object preserva os números e as datas nativos do Excel; só a primeira aba é lida
+        df = pd.read_excel(
+            io.BytesIO(conteudo), sheet_name=0, dtype=object, keep_default_na=False, engine="openpyxl"
+        )
+    except ImportError:
+        raise
+    except Exception as erro:
+        # O openpyxl lança exceções de tipos variados (TypeError, OSError...) para arquivos corrompidos
+        raise DadosInvalidosError("Não foi possível ler a planilha; verifique se é um .xlsx válido") from erro
+    return _remover_linhas_vazias(df)
+
+def _exigir_colunas(df: pd.DataFrame) -> None:
     ausentes = [coluna for coluna in COLUNAS_OBRIGATORIAS if coluna not in df.columns]
     if ausentes:
         raise DadosInvalidosError(f"Colunas ausentes: {', '.join(ausentes)}")
 
-    # O pandas usa a primeira coluna como índice quando as linhas têm mais valores que o cabeçalho
-    if not isinstance(df.index, pd.RangeIndex):
-        raise DadosInvalidosError("As linhas têm mais valores do que o cabeçalho")
-
+def _remover_linhas_vazias(df: pd.DataFrame) -> pd.DataFrame:
+    _exigir_colunas(df)
     df = df.fillna("")
     df = df[(df != "").any(axis=1)].copy()
     if df.empty:
@@ -88,6 +117,18 @@ def _converter_numeros(valores: pd.Series, separador: str) -> pd.Series:
         if separador == ";":
             validos &= ~valores.str.fullmatch(MILHAR_COM_PONTO)
     return pd.to_numeric(valores.where(validos), errors="coerce")
+
+def _converter_datas_excel(valores: pd.Series) -> pd.Series:
+    nativas = valores.map(lambda valor: isinstance(valor, date))
+    datas = pd.to_datetime(valores.where(nativas), errors="coerce").dt.normalize()
+    return datas.fillna(_converter_datas(valores.mask(nativas, "").astype(str)))
+
+def _converter_numeros_excel(valores: pd.Series) -> pd.Series:
+    # Número nativo já tem valor exato: interpretá-lo como texto confundiria 1.234 com milhar
+    nativos = valores.map(lambda valor: isinstance(valor, (int, float)) and not isinstance(valor, bool))
+    numeros = pd.to_numeric(valores.where(nativos), errors="coerce")
+    textos = _converter_numeros(valores.mask(nativos, "").astype(str), ";")
+    return numeros.where(numeros >= 0).fillna(textos)
 
 def _rejeitar_linhas_invalidas(invalidos: pd.DataFrame) -> None:
     linhas = invalidos[invalidos.any(axis=1)]
